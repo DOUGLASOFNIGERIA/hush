@@ -56,7 +56,20 @@ cd mobile && npm install && npx expo start
 
 ## Deployment
 
+Turso database `hush-prod` is provisioned with the full schema applied. Render Blueprint (`render.yaml`)
+defines both production web services; activate them once the Render workspace has billing enabled
+and run `python scripts/deploy_render.py` (or apply the Blueprint).
+
 See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for Render deployment, environment variables, and Turso provisioning.
+
+### Verification
+
+```bash
+API_URL=https://<api-host> RELAY_URL=https://<relay-host> python scripts/e2e_check.py
+```
+
+Runs the complete mobile protocol end-to-end: Ed25519 signed posts, votes, comments,
+edits/deletes, and X25519 + AES-256-GCM private whispers through the PHP relay.
 
 ## License
 

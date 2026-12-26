@@ -14,8 +14,10 @@ from __future__ import annotations
 
 import base64
 import json
+import socket
 import sqlite3
 import threading
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -130,12 +132,22 @@ class Database:
             },
             method="POST",
         )
-        try:
-            with urllib.request.urlopen(req, timeout=DEFAULT_TIMEOUT) as resp:
-                body = json.loads(resp.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")[:500]
-            raise RuntimeError(f"Turso HTTP {exc.code}: {detail}") from exc
+        body = None
+        last_error: Exception | None = None
+        for attempt in range(3):
+            try:
+                with urllib.request.urlopen(req, timeout=DEFAULT_TIMEOUT) as resp:
+                    body = json.loads(resp.read().decode("utf-8"))
+                break
+            except urllib.error.HTTPError as exc:
+                detail = exc.read().decode("utf-8", errors="replace")[:500]
+                raise RuntimeError(f"Turso HTTP {exc.code}: {detail}") from exc
+            except (urllib.error.URLError, socket.timeout, TimeoutError, OSError) as exc:
+                last_error = exc
+                if attempt < 2:
+                    time.sleep(0.3 * (attempt + 1))
+        if body is None:
+            raise RuntimeError(f"Turso connection failed after 3 attempts: {last_error}")
 
         results = body.get("results", [])
         for item in results:
