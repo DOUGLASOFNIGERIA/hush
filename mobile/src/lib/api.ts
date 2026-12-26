@@ -1,5 +1,5 @@
 import type { Post, RelayMessage, ServerConfig } from '../types';
-import { getServerUrls } from './config';
+import { getServerUrls, invalidateServerCache, type ServerUrls } from './config';
 import type { Identity } from './identity';
 import { signRequest } from './identity';
 
@@ -13,6 +13,48 @@ export class ApiError extends Error {
   }
 }
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function isTransient(err: unknown): boolean {
+  if (err instanceof ApiError) return err.status === 0 || err.status >= 500 || err.status === 404;
+  return true; // network / timeout / TLS errors
+}
+
+async function withRetry<T>(run: (urls: ServerUrls) => Promise<T>): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const urls = await getServerUrls(attempt > 0);
+    try {
+      return await run(urls);
+    } catch (err) {
+      lastError = err;
+      if (!isTransient(err) || attempt === 2) break;
+      invalidateServerCache();
+      await sleep(500 * (attempt + 1));
+    }
+  }
+  if (lastError instanceof ApiError) throw lastError;
+  throw new ApiError(
+    0,
+    'network_error',
+    'Cannot reach the Hush server. Check your connection, tap Retry, or set HTTPS URLs in Privacy → Servers.',
+  );
+}
+
+async function parseError(response: Response, status: number): Promise<ApiError> {
+  let data: any = {};
+  try {
+    data = await response.json();
+  } catch {
+    data = {};
+  }
+  const detail =
+    typeof data.detail === 'string' && data.detail.length > 0
+      ? data.detail
+      : `Server returned HTTP ${status}. Tap Retry — endpoints refresh automatically.`;
+  return new ApiError(status, data.error || 'request_failed', detail);
+}
+
 async function signedFetch<T>(
   service: 'api' | 'relay',
   method: string,
@@ -20,48 +62,41 @@ async function signedFetch<T>(
   body: unknown,
   identity: Identity,
 ): Promise<T> {
-  const urls = await getServerUrls();
-  const base = service === 'api' ? urls.api : urls.relay;
-  const url = new URL(path, base + '/');
-  const fullPath = url.pathname + url.search;
-  const bodyText = body === undefined ? '' : JSON.stringify(body);
-  const sigHeaders = await signRequest(identity, method, fullPath, bodyText);
-  const response = await fetch(url.toString(), {
-    method,
-    // No cookies, no credentials, no cache — stateless by design.
-    credentials: 'omit',
-    cache: 'no-store',
-    headers: {
-      Accept: 'application/json',
-      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      ...sigHeaders,
-    },
-    ...(body !== undefined ? { body: bodyText } : {}),
+  return withRetry(async (urls) => {
+    const base = service === 'api' ? urls.api : urls.relay;
+    const url = new URL(path, base + '/');
+    const fullPath = url.pathname + url.search;
+    const bodyText = body === undefined ? '' : JSON.stringify(body);
+    const sigHeaders = await signRequest(identity, method, fullPath, bodyText);
+    const response = await fetch(url.toString(), {
+      method,
+      // No cookies, no credentials, no cache — stateless by design.
+      credentials: 'omit',
+      cache: 'no-store',
+      headers: {
+        Accept: 'application/json',
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...sigHeaders,
+      },
+      ...(body !== undefined ? { body: bodyText } : {}),
+    });
+    if (!response.ok) throw await parseError(response, response.status);
+    return (await response.json()) as T;
   });
-  const text = await response.text();
-  let data: any = {};
-  try {
-    data = text ? JSON.parse(text) : {};
-  } catch {
-    data = {};
-  }
-  if (!response.ok) {
-    throw new ApiError(response.status, data.error || 'request_failed', data.detail);
-  }
-  return data as T;
 }
 
 async function publicFetch<T>(path: string): Promise<T> {
-  const { api: base } = await getServerUrls();
-  const url = new URL(path, base + '/');
-  const response = await fetch(url.toString(), {
-    method: 'GET',
-    credentials: 'omit',
-    cache: 'no-store',
-    headers: { Accept: 'application/json' },
+  return withRetry(async (urls) => {
+    const url = new URL(path, urls.api + '/');
+    const response = await fetch(url.toString(), {
+      method: 'GET',
+      credentials: 'omit',
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    });
+    if (!response.ok) throw await parseError(response, response.status);
+    return (await response.json()) as T;
   });
-  if (!response.ok) throw new ApiError(response.status, 'request_failed');
-  return (await response.json()) as T;
 }
 
 export const api = {

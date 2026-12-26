@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { useApp } from '../context';
-import { getServerUrls, resetServerUrls, setServerUrls } from '../lib/config';
+import { getServerUrls, resetServerUrls, setServerUrls, DISCOVERY_URL } from '../lib/config';
 import { theme } from '../theme';
 
 export function SettingsScreen() {
@@ -34,10 +34,11 @@ export function SettingsScreen() {
 
   const resetServers = async () => {
     await resetServerUrls();
-    const u = await getServerUrls();
+    const u = await getServerUrls(true);
     setApiUrl(u.api);
     setRelayUrl(u.relay);
     await refreshConfig();
+    Alert.alert('Endpoints refreshed', `${u.api}\n${u.relay}`);
   };
 
   const confirmBurn = () => {
@@ -111,7 +112,10 @@ export function SettingsScreen() {
         <Pressable style={styles.btn} onPress={resetServers}>
           <Text style={styles.meta}>Reset to defaults</Text>
         </Pressable>
-        <Text style={styles.meta}>Version: {config?.version || '1.0.0'} · Schema v1</Text>
+        <Text style={styles.meta}>
+          Auto-discovery: {DISCOVERY_URL.replace('https://', '')}
+        </Text>
+        <Text style={styles.meta}>Version: {config?.version || '1.0.1'} · Schema v1</Text>
       </View>
 
       <Text style={styles.footer}>

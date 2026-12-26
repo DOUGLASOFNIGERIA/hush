@@ -13,8 +13,10 @@ two environment variables and zero code changes.
 from __future__ import annotations
 
 import base64
+import http.client
 import json
 import socket
+import ssl
 import sqlite3
 import threading
 import time
@@ -97,6 +99,16 @@ class Database:
                 if self.url.startswith("libsql://")
                 else self.url.rstrip("/")
             )
+            from urllib.parse import urlparse
+            self.host = urlparse(self.base).hostname or ""
+            self._cached_ip: str | None = None
+            try:
+                # Warm DNS once; cached IP is used as a fallback if later lookups fail.
+                infos = socket.getaddrinfo(self.host, 443, type=socket.SOCK_STREAM)
+                if infos:
+                    self._cached_ip = infos[0][4][0]
+            except OSError:
+                pass
         else:
             path = self.url[5:] if self.url.startswith("file:") else (self.url or "./data/hush.db")
             Path(path).parent.mkdir(parents=True, exist_ok=True)
@@ -108,6 +120,46 @@ class Database:
     @property
     def backend_name(self) -> str:
         return "turso" if self.mode == "turso" else "sqlite"
+
+    def _post_to_cached_ip(self, path: str, data: bytes) -> dict[str, Any]:
+        """Bypass flaky local DNS while preserving TLS SNI and certificate validation."""
+        class _SniHTTPSConnection(http.client.HTTPSConnection):
+            def __init__(self, ip: str, sni_host: str, **kwargs):
+                super().__init__(ip, **kwargs)
+                self._sni_host = sni_host
+
+            def connect(self):
+                self.sock = socket.create_connection(
+                    (self.host, self.port), self.timeout, self.source_address
+                )
+                self.sock = self._context.wrap_socket(self.sock, server_hostname=self._sni_host)
+
+        conn = _SniHTTPSConnection(
+            self._cached_ip,
+            self.host,
+            port=443,
+            timeout=DEFAULT_TIMEOUT,
+            context=ssl.create_default_context(),
+        )
+        try:
+            conn.request(
+                "POST",
+                path,
+                body=data,
+                headers={
+                    "Host": self.host,
+                    "Authorization": f"Bearer {self.token}",
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                },
+            )
+            resp = conn.getresponse()
+            raw = resp.read().decode("utf-8")
+            if resp.status >= 400:
+                raise RuntimeError(f"Turso HTTP {resp.status}: {raw[:500]}")
+            return json.loads(raw)
+        finally:
+            conn.close()
 
     def _pipeline(self, statements: Sequence[tuple[str, Sequence[Any]]]) -> list[dict[str, Any]]:
         payload = {
@@ -138,12 +190,26 @@ class Database:
             try:
                 with urllib.request.urlopen(req, timeout=DEFAULT_TIMEOUT) as resp:
                     body = json.loads(resp.read().decode("utf-8"))
+                if self._cached_ip is None:
+                    try:
+                        infos = socket.getaddrinfo(self.host, 443, type=socket.SOCK_STREAM)
+                        if infos:
+                            self._cached_ip = infos[0][4][0]
+                    except OSError:
+                        pass
                 break
             except urllib.error.HTTPError as exc:
                 detail = exc.read().decode("utf-8", errors="replace")[:500]
                 raise RuntimeError(f"Turso HTTP {exc.code}: {detail}") from exc
             except (urllib.error.URLError, socket.timeout, TimeoutError, OSError) as exc:
                 last_error = exc
+                # If local DNS is flaky, retry against the last known-good IP with TLS SNI.
+                if self._cached_ip and attempt >= 1:
+                    try:
+                        body = self._post_to_cached_ip("/v2/pipeline", json.dumps(payload).encode("utf-8"))
+                        break
+                    except Exception as ip_exc:
+                        last_error = ip_exc
                 if attempt < 5:
                     time.sleep(min(0.4 * (attempt + 1), 2.0))
         if body is None:
