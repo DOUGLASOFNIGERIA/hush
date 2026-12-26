@@ -20,8 +20,7 @@
       "usesCleartextTraffic": false
     },
     "plugins": [
-      ["expo-secure-store", { "allowBackup": false }],
-      "expo-crypto"
+      ["expo-secure-store", { "allowBackup": false }]
     ],
     "extra": {
       "apiUrl": "https://hush-api.onrender.com",
