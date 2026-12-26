@@ -81,8 +81,8 @@ def main():
     gradle_text = build_gradle.read_text(encoding="utf-8")
     import re
 
-    gradle_text = re.sub(r"versionCode \d+", "versionCode 2", gradle_text, count=1)
-    gradle_text = re.sub(r'versionName "[^"]+"', 'versionName "1.0.1"', gradle_text, count=1)
+    gradle_text = re.sub(r"versionCode \d+", "versionCode 3", gradle_text, count=1)
+    gradle_text = re.sub(r'versionName "[^"]+"', 'versionName "1.0.2"', gradle_text, count=1)
     build_gradle.write_text(gradle_text, encoding="utf-8")
 
     # 4. Branded adaptive + legacy + splash icons for all densities.
