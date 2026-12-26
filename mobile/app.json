@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "Hush",
+    "slug": "hush-anon",
+    "description": "Anonymous speech, by design. No accounts, no tracking, no identity.",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "hush",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "bundleIdentifier": "com.hush.anon",
+      "supportsTablet": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.hush.anon",
+      "permissions": [],
+      "usesCleartextTraffic": false
+    },
+    "plugins": [
+      ["expo-secure-store", { "allowBackup": false }],
+      "expo-crypto"
+    ],
+    "extra": {
+      "apiUrl": "https://hush-api.onrender.com",
+      "relayUrl": "https://hush-relay.onrender.com"
+    }
+  }
+}
