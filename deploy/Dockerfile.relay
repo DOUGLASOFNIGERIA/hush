@@ -1,0 +1,16 @@
+FROM php:8.4-apache
+
+# php:8.4-apache ships curl, sodium (enabled), and pdo_sqlite by default.
+RUN a2enmod rewrite headers \
+    && rm -f /etc/apache2/sites-enabled/000-default.conf
+
+ENV APACHE_RUN_USER=www-data \
+    APACHE_RUN_GROUP=www-data
+
+COPY backend/relay /var/www/html
+COPY deploy/apache.conf /app/apache.conf
+COPY deploy/start-relay.sh /usr/local/bin/start-relay.sh
+RUN chmod +x /usr/local/bin/start-relay.sh
+
+EXPOSE 8080
+CMD ["/usr/local/bin/start-relay.sh"]
