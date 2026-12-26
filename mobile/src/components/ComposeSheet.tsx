@@ -3,13 +3,13 @@ import {
   Alert,
   Modal,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from '../lib/safeArea';
 import { useApp } from '../context';
 import { api, ApiError } from '../lib/api';
 import { theme } from '../theme';
@@ -59,7 +59,7 @@ export function ComposeSheet({ visible, onClose, parentId, defaultRoom, onPosted
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView style={styles.root}>
+      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         <View style={styles.header}>
           <Pressable onPress={onClose}>
             <Text style={styles.cancel}>Cancel</Text>

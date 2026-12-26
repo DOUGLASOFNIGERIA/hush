@@ -3,21 +3,35 @@
     "name": "Hush",
     "slug": "hush-anon",
     "description": "Anonymous speech, by design. No accounts, no tracking, no identity.",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "scheme": "hush",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0B0D10"
+    },
     "ios": {
       "bundleIdentifier": "com.hush.anon",
       "supportsTablet": true,
+      "icon": "./assets/icon.png",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIStatusBarStyle": "UIStatusBarStyleLightContent"
       }
     },
     "android": {
       "package": "com.hush.anon",
       "permissions": [],
-      "usesCleartextTraffic": false
+      "usesCleartextTraffic": false,
+      "allowBackup": false,
+      "softwareKeyboardLayoutMode": "resize",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0B0D10"
+      }
     },
     "plugins": [
       ["expo-secure-store", { "allowBackup": false }]

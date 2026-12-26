@@ -2,12 +2,12 @@ import React from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  SafeAreaView,
   StatusBar,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from './src/lib/safeArea';
 import { ComposeSheet } from './src/components/ComposeSheet';
 import { AppContext } from './src/context';
 import { api } from './src/lib/api';
@@ -30,6 +30,15 @@ const TABS: { key: Tab; label: string; icon: string }[] = [
 ];
 
 export default function App() {
+  return (
+    <SafeAreaProvider>
+      <HushApp />
+    </SafeAreaProvider>
+  );
+}
+
+function HushApp() {
+  const insets = useSafeAreaInsets();
   const [identity, setIdentity] = React.useState<Identity | null>(null);
   const [config, setConfig] = React.useState<ServerConfig | null>(null);
   const [tab, setTab] = React.useState<Tab>('feed');
@@ -64,7 +73,8 @@ export default function App() {
 
   if (!identity) {
     return (
-      <SafeAreaView style={styles.boot}>
+      <SafeAreaView style={styles.boot} edges={['top', 'bottom']}>
+        <StatusBar barStyle="light-content" />
         <ActivityIndicator color={theme.accent} size="large" />
         <Text style={styles.bootText}>Hush</Text>
       </SafeAreaView>
@@ -85,7 +95,7 @@ export default function App() {
 
   return (
     <AppContext.Provider value={ctx}>
-      <SafeAreaView style={styles.root}>
+      <SafeAreaView style={styles.root} edges={['top']}>
         <StatusBar barStyle="light-content" />
         {activePostId ? (
           <PostScreen postId={activePostId} onBack={() => setActivePostId(null)} />
@@ -102,7 +112,12 @@ export default function App() {
             )}
           </View>
         )}
-        <View style={styles.tabs}>
+        <View
+          style={[
+            styles.tabs,
+            { paddingBottom: Math.max(insets.bottom, 8) },
+          ]}
+        >
           {TABS.map((t) => (
             <Pressable
               key={t.key}
@@ -142,11 +157,11 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   fabText: { color: '#0B0D10', fontSize: 30, fontWeight: '700', lineHeight: 34 },
-  tabs: { flexDirection: 'row', borderTopWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, paddingBottom: 4 },
-  tab: { flex: 1, alignItems: 'center', paddingVertical: 9 },
+  tabs: { flexDirection: 'row', borderTopWidth: 1, borderColor: theme.border, backgroundColor: theme.surface },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: 10 },
   tabActive: { backgroundColor: theme.accentSoft },
   tabIcon: { color: theme.muted, fontSize: 18 },
   tabIconActive: { color: theme.accent },
-  tabLabel: { color: theme.muted, fontSize: 10, marginTop: 2 },
+  tabLabel: { color: theme.muted, fontSize: 10, marginTop: 3 },
   tabLabelActive: { color: theme.accent, fontWeight: '700' },
 });

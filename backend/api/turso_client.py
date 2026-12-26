@@ -134,7 +134,7 @@ class Database:
         )
         body = None
         last_error: Exception | None = None
-        for attempt in range(3):
+        for attempt in range(6):
             try:
                 with urllib.request.urlopen(req, timeout=DEFAULT_TIMEOUT) as resp:
                     body = json.loads(resp.read().decode("utf-8"))
@@ -144,10 +144,10 @@ class Database:
                 raise RuntimeError(f"Turso HTTP {exc.code}: {detail}") from exc
             except (urllib.error.URLError, socket.timeout, TimeoutError, OSError) as exc:
                 last_error = exc
-                if attempt < 2:
-                    time.sleep(0.3 * (attempt + 1))
+                if attempt < 5:
+                    time.sleep(min(0.4 * (attempt + 1), 2.0))
         if body is None:
-            raise RuntimeError(f"Turso connection failed after 3 attempts: {last_error}")
+            raise RuntimeError(f"Turso connection failed after 6 attempts: {last_error}")
 
         results = body.get("results", [])
         for item in results:
