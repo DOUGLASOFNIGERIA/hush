@@ -23,6 +23,8 @@ web-build/
 *.jks
 *.keystore
 *.apk
+*.apk.idsig
+*.idsig
 *.aab
 *.ipa
 .metro-health-check*
