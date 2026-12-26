@@ -1,11 +1,44 @@
 import React from 'react';
-import { Alert, Clipboard, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  Clipboard,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useApp } from '../context';
-import { API_URL, RELAY_URL } from '../lib/api';
+import { getServerUrls, resetServerUrls, setServerUrls } from '../lib/config';
 import { theme } from '../theme';
 
 export function SettingsScreen() {
-  const { identity, config, rotateId } = useApp();
+  const { identity, config, rotateId, refreshConfig } = useApp();
+  const [apiUrl, setApiUrl] = React.useState('');
+  const [relayUrl, setRelayUrl] = React.useState('');
+
+  React.useEffect(() => {
+    getServerUrls().then((u) => { setApiUrl(u.api); setRelayUrl(u.relay); });
+  }, []);
+
+  const saveServers = async () => {
+    try {
+      await setServerUrls(apiUrl, relayUrl);
+      await refreshConfig();
+      Alert.alert('Servers updated', 'Your anonymous identity is unchanged.');
+    } catch (e: any) {
+      Alert.alert('Invalid URL', e.message || 'Use HTTPS URLs');
+    }
+  };
+
+  const resetServers = async () => {
+    await resetServerUrls();
+    const u = await getServerUrls();
+    setApiUrl(u.api);
+    setRelayUrl(u.relay);
+    await refreshConfig();
+  };
 
   const confirmBurn = () => {
     Alert.alert(
@@ -51,9 +84,33 @@ export function SettingsScreen() {
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Servers</Text>
-        <Text style={styles.meta}>API: {API_URL}</Text>
-        <Text style={styles.meta}>Relay: {RELAY_URL}</Text>
+        <Text style={styles.cardTitle}>Servers (self-hostable)</Text>
+        <Text style={styles.label}>API URL</Text>
+        <TextInput
+          style={styles.urlInput}
+          value={apiUrl}
+          onChangeText={setApiUrl}
+          autoCapitalize="none"
+          autoCorrect={false}
+          placeholder="https://..."
+          placeholderTextColor={theme.muted}
+        />
+        <Text style={styles.label}>RELAY URL</Text>
+        <TextInput
+          style={styles.urlInput}
+          value={relayUrl}
+          onChangeText={setRelayUrl}
+          autoCapitalize="none"
+          autoCorrect={false}
+          placeholder="https://..."
+          placeholderTextColor={theme.muted}
+        />
+        <Pressable style={styles.btn} onPress={saveServers}>
+          <Text style={styles.btnText}>Save servers</Text>
+        </Pressable>
+        <Pressable style={styles.btn} onPress={resetServers}>
+          <Text style={styles.meta}>Reset to defaults</Text>
+        </Pressable>
         <Text style={styles.meta}>Version: {config?.version || '1.0.0'} · Schema v1</Text>
       </View>
 
@@ -76,5 +133,15 @@ const styles = StyleSheet.create({
   btnText: { color: theme.text, fontWeight: '600', fontSize: 14 },
   danger: { borderWidth: 1, borderColor: theme.danger },
   meta: { color: theme.muted, fontSize: 12, lineHeight: 19 },
+  label: { color: theme.muted, fontSize: 10, fontWeight: '700', marginTop: 10, marginBottom: 4 },
+  urlInput: {
+    backgroundColor: theme.bg,
+    borderWidth: 1,
+    borderColor: theme.border,
+    borderRadius: 8,
+    color: theme.text,
+    fontSize: 12,
+    padding: 10,
+  },
   footer: { color: theme.muted, fontSize: 11, lineHeight: 17, textAlign: 'center', marginTop: 8 },
 });

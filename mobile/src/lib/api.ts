@@ -1,19 +1,7 @@
-import Constants from 'expo-constants';
 import type { Post, RelayMessage, ServerConfig } from '../types';
+import { getServerUrls } from './config';
 import type { Identity } from './identity';
 import { signRequest } from './identity';
-
-const extra = (Constants.expoConfig?.extra ?? {}) as Record<string, string | undefined>;
-export const API_URL = (
-  process.env.EXPO_PUBLIC_API_URL ||
-  extra.apiUrl ||
-  'https://hush-api.onrender.com'
-).replace(/\/+$/, '');
-export const RELAY_URL = (
-  process.env.EXPO_PUBLIC_RELAY_URL ||
-  extra.relayUrl ||
-  'https://hush-relay.onrender.com'
-).replace(/\/+$/, '');
 
 export class ApiError extends Error {
   constructor(
@@ -26,12 +14,14 @@ export class ApiError extends Error {
 }
 
 async function signedFetch<T>(
-  base: string,
+  service: 'api' | 'relay',
   method: string,
   path: string,
   body: unknown,
   identity: Identity,
 ): Promise<T> {
+  const urls = await getServerUrls();
+  const base = service === 'api' ? urls.api : urls.relay;
   const url = new URL(path, base + '/');
   const fullPath = url.pathname + url.search;
   const bodyText = body === undefined ? '' : JSON.stringify(body);
@@ -62,7 +52,8 @@ async function signedFetch<T>(
 }
 
 async function publicFetch<T>(path: string): Promise<T> {
-  const url = new URL(path, API_URL + '/');
+  const { api: base } = await getServerUrls();
+  const url = new URL(path, base + '/');
   const response = await fetch(url.toString(), {
     method: 'GET',
     credentials: 'omit',
@@ -99,7 +90,7 @@ export const api = {
 
   createPost: (identity: Identity, body: string, room: string, parentId?: string) =>
     signedFetch<{ post: Post }>(
-      API_URL,
+      'api',
       'POST',
       '/v1/posts',
       parentId ? { body, parent_id: parentId } : { body, room },
@@ -107,23 +98,17 @@ export const api = {
     ),
 
   editPost: (identity: Identity, id: string, body: string) =>
-    signedFetch<{ post: Post }>(API_URL, 'PATCH', `/v1/posts/${id}`, { body }, identity),
+    signedFetch<{ post: Post }>('api', 'PATCH', `/v1/posts/${id}`, { body }, identity),
 
   deletePost: (identity: Identity, id: string) =>
-    signedFetch<{ deleted: boolean }>(API_URL, 'DELETE', `/v1/posts/${id}`, undefined, identity),
+    signedFetch<{ deleted: boolean }>('api', 'DELETE', `/v1/posts/${id}`, undefined, identity),
 
   votePost: (identity: Identity, id: string, value: -1 | 0 | 1) =>
-    signedFetch<{ score: number }>(
-      API_URL,
-      'POST',
-      `/v1/posts/${id}/vote`,
-      { value },
-      identity,
-    ),
+    signedFetch<{ score: number }>('api', 'POST', `/v1/posts/${id}/vote`, { value }, identity),
 
   reportPost: (identity: Identity, id: string, reason: string) =>
     signedFetch<{ reported: boolean; hidden: boolean }>(
-      API_URL,
+      'api',
       'POST',
       `/v1/posts/${id}/report`,
       { reason },
@@ -131,7 +116,7 @@ export const api = {
     ),
 
   myPosts: (identity: Identity) =>
-    signedFetch<{ posts: Post[] }>(API_URL, 'GET', '/v1/my/posts', undefined, identity),
+    signedFetch<{ posts: Post[] }>('api', 'GET', '/v1/my/posts', undefined, identity),
 
   sendEnvelope: (
     identity: Identity,
@@ -142,17 +127,11 @@ export const api = {
       nonce: string;
       ttl_seconds?: number;
     },
-  ) => signedFetch<{ id: string; expires_at: number }>(
-    RELAY_URL,
-    'POST',
-    '/v1/relay',
-    payload,
-    identity,
-  ),
+  ) => signedFetch<{ id: string; expires_at: number }>('relay', 'POST', '/v1/relay', payload, identity),
 
   fetchEnvelopes: (identity: Identity, room?: string) =>
     signedFetch<{ messages: RelayMessage[] }>(
-      RELAY_URL,
+      'relay',
       'GET',
       room ? `/v1/relay?room=${encodeURIComponent(room)}` : '/v1/relay',
       undefined,
@@ -160,5 +139,5 @@ export const api = {
     ),
 
   deleteEnvelope: (identity: Identity, id: string) =>
-    signedFetch<{ deleted: boolean }>(RELAY_URL, 'DELETE', `/v1/relay/${id}`, undefined, identity),
+    signedFetch<{ deleted: boolean }>('relay', 'DELETE', `/v1/relay/${id}`, undefined, identity),
 };
