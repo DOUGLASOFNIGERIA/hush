@@ -1,7 +1,7 @@
 """Turso (libsql) database client.
 
-Remote mode speaks the Hrana-over-HTTP pipeline protocol used by Turso:
-    POST <TURSO_DATABASE_URL>/v1/pipeline
+Remote mode speaks the Hrana v2-over-HTTP pipeline protocol used by Turso:
+    POST <TURSO_DATABASE_URL>/v2/pipeline
     Authorization: Bearer <TURSO_AUTH_TOKEN>
 
 Local mode uses stdlib sqlite3 against a libsql-compatible file, with the
@@ -115,14 +115,13 @@ class Database:
                     "stmt": {
                         "sql": sql,
                         "args": [encode_value(p) for p in params],
-                        "named_args": [],
                     },
                 }
                 for sql, params in statements
-            ]
+            ] + [{"type": "close"}]
         }
         req = urllib.request.Request(
-            f"{self.base}/v1/pipeline",
+            f"{self.base}/v2/pipeline",
             data=json.dumps(payload).encode("utf-8"),
             headers={
                 "Authorization": f"Bearer {self.token}",
@@ -155,19 +154,26 @@ class Database:
                 raw = self._pipeline(statements)
             out = []
             for item in raw:
+                if item.get("type") == "error":
+                    raise RuntimeError(f"Turso SQL error: {item.get('error', {})}")
                 response = item.get("response", {})
-                cols = response.get("cols", [])
+                if response.get("type") != "execute":
+                    continue
+                result = response.get("result", {})
+                cols = [c["name"] for c in result.get("cols", [])]
                 rows = [
-                    {col: decode_value(val) for col, val in zip(cols, row)}
-                    for row in response.get("rows", [])
+                    {col: decode_value(cell) for col, cell in zip(cols, row)}
+                    for row in result.get("rows", [])
                 ]
                 out.append(
                     {
                         "columns": cols,
                         "rows": rows,
-                        "rows_read": response.get("rows_read", 0),
-                        "rows_written": response.get("rows_written", 0),
-                        "lastrowid": None,
+                        "rows_read": result.get("rows_read", 0),
+                        "rows_written": result.get(
+                            "rows_written", result.get("affected_row_count", 0)
+                        ),
+                        "lastrowid": result.get("last_insert_rowid"),
                     }
                 )
             return out

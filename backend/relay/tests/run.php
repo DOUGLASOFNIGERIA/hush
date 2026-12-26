@@ -9,13 +9,18 @@ use Hush\Identity;
 use Hush\Relay;
 use Hush\Turso;
 
+$remote = (getenv('HUSH_TEST_REMOTE') ?: '') === '1';
 $tmp = sys_get_temp_dir() . '/hush-relay-test-' . bin2hex(random_bytes(6)) . '.db';
-putenv('TURSO_DATABASE_URL=file:' . $tmp);
-putenv('TURSO_AUTH_TOKEN=');
+if (!$remote) {
+    putenv('TURSO_DATABASE_URL=file:' . $tmp);
+    putenv('TURSO_AUTH_TOKEN=');
+}
 putenv('HUSH_MIN_POST_INTERVAL_S=0');
 
 $db = new Turso();
-$db->initSchema(dirname(__DIR__, 3) . '/db/schema.sql');
+if (!$remote) {
+    $db->initSchema(dirname(__DIR__, 3) . '/db/schema.sql');
+}
 
 function assertEq(mixed $expected, mixed $actual, string $label): void
 {
@@ -87,8 +92,16 @@ assertEq(0, count($body['messages']), 'direct envelope consumed once');
 [$code, $body] = call($relay, 'DELETE', '/v1/relay/' . $id, '', null, $pk, $sk);
 assertEq(200, $code, 'sender deletes own envelope');
 
+if ($remote) {
+    $db->execute('DELETE FROM relay_messages');
+    $db->execute('DELETE FROM nonces');
+    $db->execute('DELETE FROM rate_limits');
+    $db->execute('DELETE FROM identities');
+}
 $db->close();
-@unlink($tmp);
-@unlink($tmp . '-wal');
-@unlink($tmp . '-shm');
+if (!$remote) {
+    @unlink($tmp);
+    @unlink($tmp . '-wal');
+    @unlink($tmp . '-shm');
+}
 echo "ALL PHP RELAY TESTS PASSED\n";

@@ -6,7 +6,7 @@ namespace Hush;
 use PDO;
 use RuntimeException;
 
-/** Turso (libsql) HTTP pipeline client with local SQLite fallback. */
+/** Turso (libsql) Hrana v2 HTTP pipeline client with local SQLite fallback. */
 final class Turso
 {
     private bool $remote;
@@ -99,11 +99,11 @@ final class Turso
                 'stmt' => [
                     'sql' => $sql,
                     'args' => array_map([self::class, 'encodeValue'], array_values($params)),
-                    'named_args' => [],
                 ],
             ];
         }
-        $ch = curl_init($this->baseUrl . '/v1/pipeline');
+        $requests[] = ['type' => 'close'];
+        $ch = curl_init($this->baseUrl . '/v2/pipeline');
         curl_setopt_array($ch, [
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => json_encode(['requests' => $requests], JSON_UNESCAPED_SLASHES),
@@ -132,7 +132,9 @@ final class Turso
                 throw new RuntimeException('Turso SQL error: ' . json_encode($item['error'] ?? []));
             }
             $res = $item['response'] ?? [];
-            $cols = $res['cols'] ?? [];
+            if (($res['type'] ?? '') !== 'execute') continue;
+            $res = $res['result'] ?? [];
+            $cols = array_map(static fn($c) => $c['name'], $res['cols'] ?? []);
             $rows = [];
             foreach ($res['rows'] ?? [] as $row) {
                 $decoded = [];
@@ -141,7 +143,7 @@ final class Turso
                 }
                 $rows[] = $decoded;
             }
-            $out[] = ['rows' => $rows, 'rows_written' => $res['rows_written'] ?? 0];
+            $out[] = ['rows' => $rows, 'rows_written' => $res['rows_written'] ?? ($res['affected_row_count'] ?? 0)];
         }
         return $out;
     }

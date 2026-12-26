@@ -35,12 +35,18 @@ class HushApiTests(unittest.TestCase):
 
         cls.tmpdir = tempfile.TemporaryDirectory()
         cls.dbenv = os.environ.get("TURSO_DATABASE_URL")
-        os.environ["TURSO_DATABASE_URL"] = f"file:{cls.tmpdir.name}/hush-test.db"
-        os.environ["TURSO_AUTH_TOKEN"] = ""
+        cls.remote = os.environ.get("HUSH_TEST_REMOTE") == "1"
+        if not cls.remote:
+            os.environ["TURSO_DATABASE_URL"] = f"file:{cls.tmpdir.name}/hush-test.db"
+            os.environ["TURSO_AUTH_TOKEN"] = ""
         import turso_client
 
-        turso_client._db = Database(os.environ["TURSO_DATABASE_URL"], "")
-        turso_client._db.init_schema()
+        turso_client._db = Database(
+            os.environ.get("TURSO_DATABASE_URL", ""),
+            os.environ.get("TURSO_AUTH_TOKEN", ""),
+        )
+        if not cls.remote:
+            turso_client._db.init_schema()
         cls.client = Client()
         cls.identity = Ed25519PrivateKey.generate()
         cls.pk = b64u(cls.identity.public_key().public_bytes_raw())
@@ -48,11 +54,22 @@ class HushApiTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        get_db().close()
-        if cls.dbenv is None:
-            os.environ.pop("TURSO_DATABASE_URL", None)
-        else:
-            os.environ["TURSO_DATABASE_URL"] = cls.dbenv
+        db = get_db()
+        if cls.remote:
+            db.execute("DELETE FROM votes")
+            db.execute("DELETE FROM reports")
+            db.execute("DELETE FROM moderation_events")
+            db.execute("DELETE FROM relay_messages")
+            db.execute("DELETE FROM posts")
+            db.execute("DELETE FROM nonces")
+            db.execute("DELETE FROM rate_limits")
+            db.execute("DELETE FROM identities")
+        db.close()
+        if not cls.remote:
+            if cls.dbenv is None:
+                os.environ.pop("TURSO_DATABASE_URL", None)
+            else:
+                os.environ["TURSO_DATABASE_URL"] = cls.dbenv
         cls.tmpdir.cleanup()
 
     def signed(self, method: str, path: str, body_obj=None, *, key=None, ts=None, nonce=None):
@@ -79,7 +96,7 @@ class HushApiTests(unittest.TestCase):
         r = self.client.get("/health")
         self.assertEqual(r.status_code, 200)
         self.assertTrue(r.json()["anonymous"])
-        self.assertEqual(r.json()["database"], "sqlite")
+        self.assertEqual(r.json()["database"], get_db().backend_name)
         self.assertEqual(len(r.cookies), 0)
 
         r = self.client.get("/v1/config")
