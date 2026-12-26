@@ -76,4 +76,12 @@ edits/deletes, and X25519 + AES-256-GCM private whispers through the PHP relay.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).<img width="720" height="1600" alt="WhatsApp Image 2026-12-26 at 11 37 33 PM" src="https://github.com/user-attachments/assets/c5f621f9-b03d-444d-8492-7602a6221d8e" />
+
+<img width="720" height="1600" alt="WhatsApp Image 2026-12-26 " src="https://github.com/user-attachments/assets/129b4995-8513-43ba-8728-927db67c0191" />
+
+
+<img width="720" height="1600" alt="WhatsApp Image 2" src="https://github.com/user-attachments/assets/3078e4df-5d7e-42bc-91ac-d287b4247d19" />
+
+
+
