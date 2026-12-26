@@ -1,0 +1,34 @@
+# Environment / secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.sqlite3
+data/*.db
+data/*.db-*
+.pytest_cache/
+
+# Node / React Native / Expo
+node_modules/
+.expo/
+dist/
+web-build/
+*.jks
+*.keystore
+*.apk
+*.aab
+*.ipa
+.metro-health-check*
+
+# IDE / OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
