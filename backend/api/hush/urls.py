@@ -1,7 +1,7 @@
 from django.urls import path
 from django.views.decorators.http import require_http_methods
 
-from core import views
+from core import relay_views, views
 
 urlpatterns = [
     path("health", views.health),
@@ -12,4 +12,6 @@ urlpatterns = [
     path("v1/posts/<str:post_id>/vote", views.vote_post),
     path("v1/posts/<str:post_id>/report", views.report_post),
     path("v1/my/posts", views.my_posts),
+    path("v1/relay", relay_views.relay_collection),
+    path("v1/relay/<str:msg_id>", relay_views.relay_item),
 ]

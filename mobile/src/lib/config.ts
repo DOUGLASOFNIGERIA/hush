@@ -13,10 +13,10 @@ export const DISCOVERY_URL =
 const extra = (Constants.expoConfig?.extra ?? {}) as Record<string, string | undefined>;
 
 export const DEFAULT_API_URL = (
-  process.env.EXPO_PUBLIC_API_URL || extra.apiUrl || 'https://hush-api.onrender.com'
+  process.env.EXPO_PUBLIC_API_URL || extra.apiUrl || 'https://hush-rho-eight.vercel.app'
 ).replace(/\/+$/, '');
 export const DEFAULT_RELAY_URL = (
-  process.env.EXPO_PUBLIC_RELAY_URL || extra.relayUrl || 'https://hush-relay.onrender.com'
+  process.env.EXPO_PUBLIC_RELAY_URL || extra.relayUrl || 'https://hush-rho-eight.vercel.app'
 ).replace(/\/+$/, '');
 
 export interface ServerUrls {

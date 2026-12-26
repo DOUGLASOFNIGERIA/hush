@@ -1,6 +1,30 @@
 # Deployment
 
-Hush runs as two stateless web services backed by a single managed **Turso** (libsql) database.
+Hush runs as stateless functions/web services backed by a single managed **Turso** (libsql) database.
+
+## Vercel (active production deployment)
+
+The live deployment is **https://hush-rho-eight.vercel.app** — a single Django WSGI Vercel Function
+serving both `/v1/*` API endpoints and `/v1/relay` E2EE envelope endpoints. Vercel has no PHP
+runtime, so the relay on Vercel uses the protocol-identical Python handler
+(`backend/api/core/relay_views.py`); the canonical PHP implementation remains in `backend/relay`
+for Docker / VPS / Render deployments and shares the same Turso schema and signature protocol.
+
+Deploy from `backend/api`:
+
+```bash
+cd backend/api
+vercel deploy --prod --yes --name hush \
+  --env TURSO_DATABASE_URL=libsql://... \
+  --env TURSO_AUTH_TOKEN=... \
+  --env DJANGO_SECRET_KEY=... \
+  --env DJANGO_ALLOWED_HOSTS=.vercel.app \
+  --env DJANGO_DEBUG=false \
+  --env HUSH_RELAY_URL=https://hush-rho-eight.vercel.app
+```
+
+`endpoints.json` at the repository root publishes the current public URLs; installed apps
+discover changes automatically.
 
 ## Turso database
 

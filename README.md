@@ -56,9 +56,12 @@ cd mobile && npm install && npx expo start
 
 ## Deployment
 
-Turso database `hush-prod` is provisioned with the full schema applied. Render Blueprint (`render.yaml`)
-defines both production web services; activate them once the Render workspace has billing enabled
-and run `python scripts/deploy_render.py` (or apply the Blueprint).
+**Live production (Vercel):** https://hush-rho-eight.vercel.app — Django API + E2EE relay backed by
+the provisioned Turso database `hush-prod`. Current URLs are published in `endpoints.json` and
+discovered automatically by the mobile app.
+
+`render.yaml` + Dockerfiles are also included if you prefer Render (requires a payment method on
+the Render workspace); run `python scripts/deploy_render.py` after adding billing.
 
 See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for Render deployment, environment variables, and Turso provisioning.
 

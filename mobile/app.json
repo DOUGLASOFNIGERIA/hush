@@ -3,7 +3,7 @@
     "name": "Hush",
     "slug": "hush-anon",
     "description": "Anonymous speech, by design. No accounts, no tracking, no identity.",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "portrait",
     "scheme": "hush",
     "icon": "./assets/icon.png",
@@ -37,8 +37,8 @@
       ["expo-secure-store", { "allowBackup": false }]
     ],
     "extra": {
-      "apiUrl": "https://hush-api.onrender.com",
-      "relayUrl": "https://hush-relay.onrender.com"
+      "apiUrl": "https://hush-rho-eight.vercel.app",
+      "relayUrl": "https://hush-rho-eight.vercel.app"
     }
   }
 }

@@ -199,6 +199,21 @@ class HushApiTests(unittest.TestCase):
         r4 = self.signed("POST", "/v1/posts", {"body": "Original", "room": "questions"})
         self.assertEqual(r4.status_code, 201, r4.content)
 
+    def test_relay_e2ee_envelope(self):
+        ct = base64.b64encode(b"\x01" * 32).decode()
+        nonce = base64.b64encode(b"\x02" * 12).decode()
+        r = self.signed("POST", "/v1/relay", {
+            "recipient": self.pk, "room": "whispers", "ciphertext": ct, "nonce": nonce, "ttl_seconds": 3600,
+        })
+        self.assertEqual(r.status_code, 201, r.content)
+        mid = r.json()["id"]
+        r = self.signed("GET", "/v1/relay")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(len(r.json()["messages"]), 1)
+        self.assertEqual(r.json()["messages"][0]["ciphertext"], ct)
+        r = self.signed("DELETE", f"/v1/relay/{mid}")
+        self.assertEqual(r.status_code, 200, r.content)
+
 
 if __name__ == "__main__":
     unittest.main()
